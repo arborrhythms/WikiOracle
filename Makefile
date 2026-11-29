@@ -950,9 +950,9 @@ basic_embedding: basic_data
 			--batch-size $(BASIC_BATCH_SIZE); \
 	fi
 
-.PHONY: colab_bundle
-colab_bundle:
-	$(MAKE) -C "$(BASIC_EDUCATION_DIR)" colab_bundle
+.PHONY: corpus corpus_audit colab_bundle
+corpus corpus_audit colab_bundle:
+	$(MAKE) -C "$(BASIC_EDUCATION_DIR)" $@
 
 basic_train:
 	$(MAKE) -C "$(BASIC_EDUCATION_DIR)" train

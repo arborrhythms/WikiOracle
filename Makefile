@@ -117,7 +117,7 @@ ALERT_EMAIL ?=
 WIKIORACLE_APP ?= bin/wikioracle.py
 LOCAL_MAKEFILE ?= Makefile.local
 SELF_MAKE ?= $(MAKE)
-.DEFAULT_GOAL := help
+.DEFAULT_GOAL := build_local
 UPDATE_TARGET ?= update_remote_only
 LOCAL_UP_TARGET ?= local_up_missing
 LOCAL_DOWN_TARGET ?= local_down_missing
@@ -226,7 +226,7 @@ help:
 	@echo "  make all                Full pipeline: install + train + eval + report"
 	@echo ""
 	@echo "Training (train_*):"
-	@echo "  make train HOST=local   Train BasicModel (embeddings + model)"
+	@echo "  make train HOST=local   Execute the BasicModel education notebook"
 	@echo "  make train HOST=build   Launch remote GPU (Lambda/EC2), start training"
 	@echo "  make nano_train         Full NanoChat pipeline: data + tok + pretrain + finetune"
 	@echo "  make train_pretrain     Pretrain NanoChat base model (ARCH=cpu|gpu)"
@@ -280,6 +280,11 @@ help:
 	@echo "  NPROC=8                 GPUs per node for torchrun"
 
 # ---- All / Service Control ----------------------------------------------------
+
+.PHONY: build_local
+build_local:
+	@test -x "$(SHIM_PYTHON)" && test -x "$(VENV_DIR)/bin/python" || $(MAKE) install
+	$(MAKE) -C "$(BASIC_EDUCATION_DIR)" install
 
 all: install train test_eval
 
@@ -913,6 +918,7 @@ sync-submodules:
 #   Server:    basic_start, basic_stop, basic_restart, basic_status, basic_logs
 
 BASIC_DIR        := basicmodel
+BASIC_EDUCATION_DIR ?= $(or $(shell git config --local --get wikioracle.basicModelDir),$(BASIC_DIR))
 BASIC_PYTHON     := cd $(BASIC_DIR) && PYTHONPATH=bin .venv/bin/python
 BASIC_XML        ?= data/BasicModel.xml
 BASIC_SHARDS     ?= 1
@@ -944,8 +950,12 @@ basic_embedding: basic_data
 			--batch-size $(BASIC_BATCH_SIZE); \
 	fi
 
+.PHONY: colab_bundle
+colab_bundle:
+	$(MAKE) -C "$(BASIC_EDUCATION_DIR)" colab_bundle
+
 basic_train:
-	$(MAKE) -C $(BASIC_DIR) train
+	$(MAKE) -C "$(BASIC_EDUCATION_DIR)" train
 
 basic_smallTrain:
 	$(MAKE) -C $(BASIC_DIR) train_micro
@@ -954,7 +964,7 @@ basic_remoteTrain:
 	@$(SELF_MAKE) $(BASIC_REMOTE_TRAIN_TARGET)
 
 basic_test:
-	BASICMODEL_DEVICE=cpu $(MAKE) -C $(BASIC_DIR) test
+	BASICMODEL_DEVICE=cpu $(MAKE) -C "$(BASIC_EDUCATION_DIR)" test
 
 basic_test_all:
 	BASICMODEL_DEVICE=cpu $(MAKE) -C $(BASIC_DIR) test_all

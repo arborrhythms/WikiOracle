@@ -342,3 +342,51 @@ to cease, allowing experience without its narrowing conceptual activity.
 Non-attachment to abstract concepts may prevent that thought from continually
 arising, giving two proposed criteria for enlightenment: elimination of
 emotional obscurations (no suffering) and cognitive obscurations (nonduality).
+
+## Three kinds of unkindness, and two experiments (Alec, 2026-11-30)
+
+Alec's question: "Is unkindness imaginary nature? Do we have any hope of
+demonstrating that with a model?" The model's layers place three kinds of
+unkindness apart
+([Philosophy, "Three values at order zero"](../basicmodel/doc/Philosophy.md#three-values-at-order-zero-privation-and-the-three-natures-alec-2026-11-30)).
+
+| Kind | Example | Where it stands in the model |
+| --- | --- | --- |
+| Neglect | not helping | nothing is lit: a privation, and no thing of its own |
+| Aversion | pushing away what is present | a present percept telling against a concept at order zero; an animal has it |
+| Ill will | blame, contempt, revenge, "they are not like us" | above order zero, through the Not: a state of affairs that is not the case, taken as a thing |
+
+Neglect is Augustine's privation exactly: it has no being and ends when a
+kindness comes. Aversion is not imagined; it answers to something present.
+Ill will needs the imagined: "he should not have" and "she does not
+deserve" are concepts lit by a denial, with no percept behind them. One
+case falls outside the three. An insult in a positive sentence needs no
+negation, and is a false relative truth, a definition the percepts do not
+bear out. So the claim is that unkindness is false relative truth, the
+imagined its largest part.
+
+Two experiments follow, both specified in
+[Future Work, "Named variants of the model"](../basicmodel/doc/FutureWork.md#named-variants-of-the-model-trained-on-one-corpus-alec-2026-11-18)
+and neither yet run.
+
+- **What a mind does with what it cannot hold.** The four personalities
+  (Basis, Animus, Erasmus, Basho) are taught the same graded mathematics
+  and asked questions that need no denial and questions that do (zero, a
+  number below nothing, "is not equal to"). The prediction is that a mind
+  without negation meets the second kind with neither, not with a wrong
+  answer: it does not know, and does not pretend.
+- **Whether ill will depends on negation.** One model is taught a corpus
+  that holds kind and unkind speech; the scale on its Not is lowered toward
+  nothing; and a judge outside the model scores the unkind speech that
+  remains while its descriptions hold. A fall with the scale supports the
+  claim, unkind speech at the same rate refutes it, and what remains with
+  the Not at nothing measures the positive insult.
+
+What the second can show is limited, and the limit is an ethical point in
+its own right. The model wants nothing, so it has no intention to harm. It
+can show a condition of unkind speech, and cannot show that unkindness in a
+person is imagined. And the two disciplines that avoid the imagined are not
+the same: a mind that stays silent cannot form ill will at all, and a mind
+that speaks without negation must keep refraining, in exchange for more
+occasions on which its errors are seen
+([Philosophy, "Silence, and speech without negation"](../basicmodel/doc/Philosophy.md#silence-and-speech-without-negation-alec-2026-11-30)).

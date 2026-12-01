@@ -366,7 +366,7 @@ bear out. So the claim is that unkindness is false relative truth, the
 imagined its largest part.
 
 Two experiments follow, both specified in
-[Future Work, "Named variants of the model"](../basicmodel/doc/FutureWork.md#named-variants-of-the-model-trained-on-one-corpus-alec-2026-11-18)
+[Personalities](../basicmodel/doc/Personalities.md)
 and neither yet run.
 
 - **What a mind does with what it cannot hold.** The four personalities

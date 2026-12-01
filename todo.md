@@ -24,7 +24,7 @@ with specifically-characterized information (concrete details)
 
 ## Personality selector in the UI
 * Replace the "ShamathaSpeech" button with a drop-down that selects the personality:
-Basis, Animus, Erasmus, Basho (basicmodel/doc/FutureWork.md, "Named variants of the model")
+Basis, Animus, Erasmus, Basho (basicmodel/doc/Personalities.md)
 
 ================================== Deferred ==================================
 

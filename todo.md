@@ -22,6 +22,10 @@ with specifically-characterized information (concrete details)
 ## Get WikiOracle running
 * Start with training a model
 
+## Personality selector in the UI
+* Replace the "ShamathaSpeech" button with a drop-down that selects the personality:
+Basis, Animus, Erasmus, Basho (basicmodel/doc/FutureWork.md, "Named variants of the model")
+
 ================================== Deferred ==================================
 
 ## Reversing Verb Operation (rev- prefix)

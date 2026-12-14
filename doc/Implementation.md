@@ -4,7 +4,7 @@
 
 WikiOracle is a Flask orchestration layer between a browser/CLI client and one or more model providers. It combines a recursive conversation graph, typed truth, provider voting, encrypted storage integration, and optional online learning.
 
-![WikiOracle architecture](diagrams/wikioracle_architecture.svg)
+See the [architecture overview](WikiOracle.md) for both diagrams.
 
 ### Components
 
@@ -12,7 +12,7 @@ WikiOracle is a Flask orchestration layer between a browser/CLI client and one o
 |---|---|---|
 | Flask application | `bin/wikioracle.py` | Routes, runtime contracts, authentication/CSRF/rate limiting, Dropbox OAuth, encrypted storage, and static UI serving |
 | Configuration | `bin/config.py` | Baseline/override XML loading, provider registry, client-safe projection, environment/runtime settings, XML writer |
-| State | `bin/state.py` | XML/legacy JSON loading, tree/DAG normalization, selection, serialization, atomic writes, collision-safe merge |
+| State | `bin/state.py` | XML/legacy JSON loading, tree/DAG normalization, selection, serialization, atomic writes, ID-based merge |
 | Conversation graph | `bin/graph.py` | Lookup, ancestry, context paths, selection, flattening, and traversal helpers |
 | Response pipeline | `bin/response.py` | Prompt bundles, truth/provider coordination, adapter calls, HME fan-out, conversation construction, online-training dispatch |
 | Truth engine | `bin/truth.py` | Typed truth normalization, Strong Kleene `and/or/not/non`, authority/reference resolution, DoT, privacy classification, server-truth merge |
@@ -51,7 +51,7 @@ Every route is prefixed by the effective `url_prefix`. POST requests require `X-
 | POST | `/state` | Replace state | Replaces memory state; no disk write |
 | POST | `/new` | Reset to an empty session | Replaces memory state |
 | GET | `/state_size` | Report local state-file size | Reports seed-file size if present |
-| POST/OPTIONS | `/chat` | Process one conversation turn | Requires `state` and `runtime_config`; returns full state |
+| POST/OPTIONS | `/chat` | Process one conversation turn | Requires `state` and `runtime_config`; returns the updated submission |
 | POST/OPTIONS | `/merge` | Merge state payloads or adjacent import files | Rejected because writes are disabled |
 | GET | `/config` | Return the client-safe canonical config | Allowed |
 | POST | `/config` | Replace only the `client` section and persist | Rejected because the shared server config cannot be mutated |
@@ -64,10 +64,12 @@ Every route is prefixed by the effective `url_prefix`. POST requests require `X-
 | GET | `/auth/dropbox/callback` | Complete OAuth2 and save tokens in the Flask session |
 | GET | `/auth/dropbox/status` | Report whether Dropbox is configured/connected |
 | POST | `/auth/dropbox/logout` | Clear Dropbox tokens from the session |
-| GET | `/storage/status` | Check for encrypted config/state bundles |
-| POST | `/storage/save` | Encrypt and upload state/config; optionally return authority QR data for state-only sharing |
-| POST | `/storage/load` | Download, decrypt, and return/persist state or client-safe config |
+| GET | `/storage/status` | Probe `/User_config.zip` and legacy `/config.zip` only |
+| POST | `/storage/save` | Archive disk state or full config. State-only saves attempt link and QR creation |
+| POST | `/storage/load` | Return decrypted state or filtered config. Stateful state loads also replace the disk file |
 | POST | `/authority/conversations` | Fetch conversations from an authority URL, optionally with a decryption key |
+
+See [Dropbox storage and exposure](PrivacyAndSecurity.md) before using these routes with private data.
 
 ### UI Assets
 
@@ -78,14 +80,12 @@ Every route is prefixed by the effective `url_prefix`. POST requests require `X-
 
 ## Request and State Contracts
 
-![WikiOracle request and truth lifecycle](diagrams/request_lifecycle.svg)
-
 | Contract | Client sends | Server reads | Server returns | Durable authority |
 |---|---|---|---|---|
 | Stateful `/chat` | Message, routing IDs, query config, and optionally client truth | State/config from disk, with supplied truth overriding state truth for the turn | Display text plus selected conversation delta | Local `state.xml`; client retains its own truth copy |
-| Stateless `/chat` | Message, routing IDs, complete authoritative state, and runtime config | Request only | Display text plus complete updated state | Browser/CLI client |
+| Stateless `/chat` | Message, routing IDs, authoritative state or subtree, and runtime config | Submitted state and runtime settings plus process policy | Display text plus updated submitted state | Browser/CLI client |
 
-The stateless contract never uses disk or a previous in-memory state as an implicit input to `/chat`. The stateful contract persists the complete updated state, but its chat response deliberately omits truth and config.
+Stateless `/chat` takes session state from the request. The browser submits a subtree plus truth and merges the selected conversation. `/bootstrap` still reads a seed, and `/state` can use process memory. Stateful chat saves the updated server state. The ordinary delta omits truth and config. Debug mode can separately expose server truth.
 
 ## Chat Routing
 
@@ -96,62 +96,31 @@ The stateless contract never uses disk or a previous in-memory state as an impli
 | Neither | Create a root conversation |
 | Empty message at root/terminal/pending branch | Create a valid continuation/branch turn without a user message |
 
-When conversational beta providers participate, the graph becomes a diamond: a query node fans out to beta child conversations, and one final conversation is shared as a child of all participating beta nodes.
+These routing rules describe linear turns. If any beta returns a visible answer, `process_chat()` appends a new vote root and selects its final child. The requested path can still supply history. The stateful delta omits the new ancestors. In either mode the [browser merge](UserInterface.md) can lose those branches. See [Voting](Voting.md).
 
 ## Truth and Provider Pipeline
 
-The pipeline does not call a `dynamic_truth()` helper. Instead, it normalizes direct sources, computes logic, resolves provider entries, and assembles one final `ProviderBundle`.
-
 | Step | Key implementation | Effect |
 |---|---|---|
-| Direct-source extraction | `static_truth()`, `direct_truth_sources()` | Extract facts, feelings, and references from the client TruthSet |
+| Direct-source extraction | `static_truth()`, `direct_truth_sources()` | Static sources include references. Direct beta inputs select facts and feelings |
 | Logic derivation | `compute_derived_truth()` | Recompute `and`, `or`, `not`, and `non` entries and attach derived certainty |
-| Authority/reference resolution | `bin/truth.py` resolvers | Fetch only allowlisted sources with size/depth limits |
+| Authority/reference resolution | `bin/truth.py` resolvers | Convert citation text locally and fetch bounded authority data |
 | Beta consultation | `evaluate_providers()` | Query dynamic truth providers; separate conversational and truth-only contributions |
 | Main synthesis | `build_query()`, `_call_provider()` | Send history, truth, derived evidence, and beta output to the UI-selected provider |
 | Structured extraction | `_extract_direct_truths()` | Separate `<conversation>` display output from returned facts/feelings |
 | Graph update | `process_chat()` | Add a linear turn or construct a voting diamond |
-| Optional learning | `process_chat()` plus `nanochat_ext.py` | Merge permitted truth and dispatch a bounded training step |
+| Optional learning | `process_chat()` plus `nanochat_ext.py` | Merge filtered truth synchronously and dispatch eligible NanoChat work in the background |
 
-Structural entries are not treated as prose claims. Logic yields derived DoT, authorities yield imported evidence, and providers yield expert contributions. With no dynamic provider entries, the pipeline makes one main-provider call.
+The main bundle includes resolved sources when `truth_weight > 0`. Beta calls and BasicModel’s separate static truth input can still run at zero. See [Config](Config.md).
 
 ## Thought-Free Mode
 
 | Target | Behavior |
 |---|---|
-| External LLM adapters | Adds the non-discursive constraint prompt to the system bundle |
-| BasicModel | Sends `thought_free=true`; the BasicModel service applies its restricted grammar path for the request and answers in one `what()` iteration (no internal dialogue: the thinking episode of `basicmodel/doc/specs/2026-09-09-mathematical-thinking.md` is limited to one iteration, so no subquestion is opened) |
-| Browser display | Strips supported thinking blocks before display according to client preference |
+| External LLM adapters | Adds non-discursive instructions to the system prompt |
+| BasicModel | Sends `thought_free=true`. The service sets the grammar flag, bypasses the internal dialogue loop and reports one iteration. |
+| Browser request | Forwards the client setting in the request. This alone does not guarantee hidden reasoning is removed |
 
 The preference originates at `config.client.thought_free`, enters the query bundle, and reaches `_call_provider()`.
 
-## Security Middleware
-
-| Control | Implementation |
-|---|---|
-| Request size | Flask `MAX_CONTENT_LENGTH` from `WIKIORACLE_MAX_STATE_BYTES` |
-| Message length | `WIKIORACLE_MAX_INPUT_LEN` |
-| Input guard | `guard_input()` rejects configured prompt-injection patterns |
-| Authentication | Optional exact bearer-token match |
-| CSRF | Required `X-Requested-With: WikiOracle` on POST |
-| Rate limit | Sliding per-IP limit; chat and default RPM are configurable |
-| Browser policy | Restrictive CSP and allowlisted CORS origins |
-| Static files | Extension allowlist plus resolved-path containment check |
-| State files | Optional symlink rejection and atomic replace |
-
-## State Library Reference
-
-| Function | Purpose |
-|---|---|
-| `state_to_xml(state)` | Serialize normalized state to typed XML |
-| `xml_to_state(text)` | Parse typed XML into normalized runtime state |
-| `atomic_write_xml(path, state)` | Temporary-file, `fsync`, atomic-rename write |
-| `load_state_file(path)` | Read XML or legacy monolithic JSON |
-| `find_conversation(conversations, id)` | Recursive tree/DAG lookup |
-| `get_ancestor_chain(conversations, id)` | Resolve all ancestors for context/navigation |
-| `get_context_messages(conversations, id)` | Build ordered path context |
-| `add_message_to_conversation(...)` | Append a message |
-| `add_child_conversation(...)` | Add a branch |
-| `remove_conversation(...)` | Delete a subtree |
-| `merge_llm_states(base, incoming)` | Merge state with deterministic collision-safe identifiers |
-| `ensure_minimal_state(state)` | Normalize required defaults and selection invariants |
+See [Privacy and Security](PrivacyAndSecurity.md) for request controls and [State](State.md) for serialization and graph helpers.

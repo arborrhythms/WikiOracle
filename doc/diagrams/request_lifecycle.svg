@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
   <title id="title">WikiOracle request and truth lifecycle</title>
-  <desc id="desc">Five-stage flow from client request through truth resolution, expert consultation, final synthesis, persistence, and optional learning.</desc>
+  <desc id="desc">Five-stage flow from client request through truth resolution, expert consultation, final synthesis, optional learning, and state return.</desc>
   <defs>
     <marker id="arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
       <path d="M0,0 L10,4 L0,8 Z" fill="#34495e"/>
@@ -24,39 +24,41 @@
   <circle cx="468" cy="132" r="20" fill="#1e8449"/><text x="468" y="139" text-anchor="middle" class="title">2</text>
   <text x="500" y="139" class="h" fill="#1e8449">Resolve truth</text>
   <text x="460" y="177" class="t">Facts + feelings + references</text>
-  <text x="460" y="203" class="t">Logic + bounded authorities</text>
-  <text x="460" y="229" class="s">Compute derived DoT; assemble sources</text>
+  <text x="460" y="203" class="t">Compute derived DoT</text>
+  <text x="460" y="229" class="s">Identify dynamic providers</text>
 
   <rect class="box" x="815" y="100" width="330" height="160" rx="12" stroke="#ca6f1e"/>
   <circle cx="848" cy="132" r="20" fill="#ca6f1e"/><text x="848" y="139" text-anchor="middle" class="title">3</text>
   <text x="880" y="139" class="h" fill="#ca6f1e">Consult experts</text>
   <text x="840" y="177" class="t">Fan out dynamic providers</text>
   <text x="840" y="203" class="t">Collect truth/conversation output</text>
-  <text x="840" y="229" class="s">Call-chain guard prevents voting cycles</text>
+  <text x="840" y="229" class="s">Skip IDs in supplied ancestry</text>
 
   <path class="arrow" d="M385 180 H425"/>
   <path class="arrow" d="M765 180 H805"/>
 
-  <path class="arrow" d="M980 260 V320 H790"/>
+  <path class="arrow" d="M980 260 V292 H780 V321"/>
   <rect class="box" x="615" y="330" width="330" height="160" rx="12" stroke="#7d3c98"/>
   <circle cx="648" cy="362" r="20" fill="#7d3c98"/><text x="648" y="369" text-anchor="middle" class="title">4</text>
-  <text x="680" y="369" class="h" fill="#7d3c98">Synthesize + persist</text>
-  <text x="640" y="407" class="t">Main provider creates final response</text>
+  <text x="680" y="369" class="h" fill="#7d3c98">Synthesize</text>
+  <text x="640" y="407" class="t">Alpha uses enabled sources and votes</text>
   <text x="640" y="433" class="t">Extract facts/feelings; update DAG</text>
-  <text x="640" y="459" class="s">Full state (stateless) or delta (stateful)</text>
+  <text x="640" y="459" class="s">Append alpha entries to working state</text>
 
   <rect class="box" x="255" y="330" width="300" height="160" rx="12" stroke="#a93226" stroke-dasharray="8 5"/>
   <circle cx="288" cy="362" r="20" fill="#a93226"/><text x="288" y="369" text-anchor="middle" class="title">5</text>
-  <text x="320" y="369" class="h" fill="#a93226">Learn (optional)</text>
-  <text x="280" y="407" class="t">DoT + privacy + symmetry policy</text>
-  <text x="280" y="433" class="t">Merge server truth; train one step</text>
-  <text x="280" y="459" class="s">Disabled in stateless/default config</text>
+  <text x="320" y="369" class="h" fill="#a93226">Optional learning</text>
+  <text x="280" y="407" class="t">Stateful only, off by default</text>
+  <text x="280" y="433" class="t">Compare, filter and merge</text>
+  <text x="280" y="459" class="s">Queue eligible NanoChat work</text>
 
   <path class="arrow" d="M615 410 H565"/>
 
-  <rect x="115" y="565" width="970" height="100" rx="12" fill="#eaf2f8" stroke="#5d6d7e" stroke-width="2"/>
-  <text x="600" y="597" text-anchor="middle" class="h" fill="#34495e">Conversation topology</text>
-  <text x="600" y="627" text-anchor="middle" class="t">No dynamic providers: one linear call   |   Truth-only betas: hidden evidence   |   Conversational betas: visible diamond</text>
-  <text x="600" y="651" text-anchor="middle" class="s">The UI-selected provider remains the final synthesizer in all three cases.</text>
   <path class="arrow" d="M780 490 V555"/>
+  <text x="799" y="530" class="s">Learning off</text>
+  <rect x="115" y="565" width="970" height="100" rx="12" fill="#eaf2f8" stroke="#5d6d7e" stroke-width="2"/>
+  <text x="600" y="597" text-anchor="middle" class="h" fill="#34495e">Return the result</text>
+  <text x="600" y="627" text-anchor="middle" class="t">Stateful: save state and return the selected conversation.     Stateless: return the updated submitted state.</text>
+  <text x="600" y="651" text-anchor="middle" class="s">Background training can finish after the chat response.</text>
+  <path class="arrow" d="M405 490 V555"/>
 </svg>

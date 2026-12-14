@@ -181,6 +181,7 @@ PDF_CHAPTERS := README.md \
   doc/Constitution.md \
   doc/Installation.md \
   doc/Truth.md \
+  doc/Spirit.md \
   doc/Ethics.md \
   doc/PrivacyAndSecurity.md \
   doc/Freedom.md \

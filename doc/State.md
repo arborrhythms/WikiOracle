@@ -17,17 +17,7 @@ Truth        -> (Fact | Feeling | Reference | Logic | Provider | Authority)*
 | `<conversation>` | Zero or more | Recursive conversation roots |
 | `<truth>` | Zero or one | Typed TruthSet entries |
 
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<state xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-       xsi:noNamespaceSchemaLocation="state.xsd">
-  <header>...</header>
-  <conversation id="c_root">...</conversation>
-  <truth>...</truth>
-</state>
-```
-
-UI preferences and provider selection are configuration, not canonical XSD state fields. They live under `<config><client>`; see [Config](./Config.md). For migration compatibility, `bin/state.py` still normalizes and round-trips a legacy runtime `ui` dictionary under the state header. That compatibility extension is not declared by `data/state.xsd` and should not be used in newly authored schema-conformant state files.
+Use the [shipped state](../data/state.xml) for a complete document. The examples below are fragments. Put UI settings and provider selection in [Config](Config.md). The Python serializer also supports a legacy header `ui` dictionary outside the XSD.
 
 ## Header
 
@@ -44,7 +34,7 @@ UI preferences and provider selection are configuration, not canonical XSD state
 ```xml
 <header>
   <version>2</version>
-  <schema>https://raw.githubusercontent.com/arborrhythms/WikiOracle/main/data/state.xsd</schema>
+  <schema>state.xsd</schema>
   <time_creation>2026-07-15T10:00:00Z</time_creation>
   <time_lastModified>2026-07-15T10:05:00Z</time_lastModified>
   <title>Research session</title>
@@ -55,21 +45,23 @@ UI preferences and provider selection are configuration, not canonical XSD state
 
 ## Conversations
 
-Each conversation contains one `<title>` followed by any number of direct `<message>` and nested `<conversation>` children. The on-disk order preserves the order in which messages and branches appear.
+Each conversation contains one `<title>` followed by any number of direct `<message>` and nested `<conversation>` children. The grammar permits interleaving. Runtime nodes separate messages and children, so do not rely on interleaving surviving a round trip.
 
 ### Conversation attributes
 
 | Attribute | Required | Description |
 |---|---:|---|
-| `id` | Yes | Unique conversation identifier |
+| `id` | Yes | Logical conversation identifier, repeated for a shared node |
 | `parentId` | No | Parent ID or comma-separated parent IDs for a diamond/merge node |
 | `selected` | No | Boolean selection marker; selected conversations form one root-to-node path |
 
 ### Message structure
 
+The attachment and authority URLs in these examples are placeholders.
+
 | Field/attribute | Required | Values or type | Description |
 |---|---:|---|---|
-| `id` | Yes | String | Unique message identifier |
+| `id` | Yes | String | Message identifier, repeated with its shared conversation |
 | `role` | Yes | `user`, `assistant`, `system` | Message role |
 | `username` | Yes | String | Display label for the author/provider |
 | `time` | Yes | String | Message timestamp |
@@ -85,7 +77,8 @@ Each conversation contains one `<title>` followed by any number of direct `<mess
   </message>
   <message id="m2" role="assistant" username="WikiOracle" time="2026-07-15T10:00:02Z">
     <content><p>Yes. Dogs are mammals.</p></content>
-    <attachment name="taxonomy.svg" type="image/svg+xml" url="https://example.org/taxonomy.svg"/>
+    <attachment name="taxonomy.svg" type="image/svg+xml"
+                url="https://example.org/taxonomy.svg"/>
   </message>
   <conversation id="c_breeds" parentId="c_root" selected="true">
     <title>Dog breeds</title>
@@ -104,7 +97,16 @@ Each conversation contains one `<title>` followed by any number of direct `<mess
 | Delete | `remove_conversation()` | Remove a subtree |
 | Vote/merge | Shared child plus multiple `parentId` values | Diamond-shaped DAG that remains navigable from each beta branch |
 
-The serializer deduplicates a shared DAG node by ID. The `parentId` list preserves the logical multiple-parent relationship even though XML nesting has one emitted location.
+The same logical ID can occur under several parents. `get_ancestor_chain()` takes the first depth-first path it finds. `get_all_ancestor_ids()` instead collects the union of all paths. These are different views of the same vote.
+
+### XML compatibility
+
+| Path | Conversation layout | Shared synthesis |
+|---|---|---|
+| Python `state_to_xml()` | Direct nested conversations and messages, typed truth | Writes the full node under each parent. Only the first occurrence in the tree can carry selection flags |
+| Browser **Save to local** | Legacy `<conversations>`, `<messages>` and `<children>` wrappers, generic truth `<entry>` records | Emits each ID once and joins parent IDs with commas |
+
+Browser exports use `state_YYYY.MM.DD.HHMM.xml`. **Both the browser importer and Python’s `xml_to_state()` expect direct children.** They can silently miss wrapped conversations and generic truth records, including those in a browser’s own export. The browser’s local XML writer and reader also omit message attachments. Check for retained conversations, truth, attachments and selection before relying on a conversion or merge.
 
 ## TruthSet
 
@@ -129,7 +131,7 @@ The optional `<truth>` element contains typed entries. Common metadata appears a
 | `<reference>` | Exactly one `<a href="...">` | External citation |
 | `<logic>` | One `and`, `or`, `not`, or `non` child | Strong Kleene/fuzzy derivation over `<ref>` or inline operands |
 | `<provider>` | Provider-specific child fields | Dynamic expert, optionally producing a visible conversation branch |
-| `<authority>` | URL plus optional refresh interval | Remote TruthSet/state source |
+| `<authority>` | URL plus optional refresh interval | Remote state source |
 
 ```xml
 <truth>
@@ -167,7 +169,7 @@ The optional `<truth>` element contains typed entries. Common metadata appears a
 | `not` | Exactly one | Negated DoT |
 | `non` | Exactly one | `1 - 2 * abs(DoT)` |
 
-See [Logic](./Logic.md) for the interpretation and completeness argument.
+See [Logic](Logic.md) for the interpretation and completeness argument.
 
 ### Provider entry fields
 
@@ -176,8 +178,8 @@ See [Logic](./Logic.md) for the interpretation and completeness argument.
 | `api_url` | No | Dynamic provider endpoint |
 | `api_key` | No | Literal key or supported indirection used by dynamic-provider resolution |
 | `model` | No | Model override |
-| `system` | No | XHTML system instruction |
-| `authority` | No | Nested URL and optional refresh configuration |
+| `system` | No | Schema permits XHTML. The dynamic parser uses shared role prompts instead |
+| `authority` | No | Nested URL. The provider-specific fetch uses the URL directly |
 | `conversation` | No | Whether the contribution appears as a conversation branch |
 | `timeout` | No | Request timeout |
 | `max_tokens` | No | Response-token cap |
@@ -192,7 +194,11 @@ See [Logic](./Logic.md) for the interpretation and completeness argument.
 | Server truth merge | Resolved facts and logic | Optional moving-average merge into `data/truth.xml` |
 | Excluded from server truth | Feelings, providers, references, authorities | Must be resolved or intentionally omitted before persistence |
 
-The server truth corpus accepts either a `<truth>` root or a `<state>` document containing `<truth>`. It is separate from the client's complete state file.
+Top-level authority resolution reads up to 1,048,576 bytes over HTTPS or that many characters from a permitted local file. For ZIPs, the read limit applies before decompression. The resolver caches up to 64 URLs and examines the first 1,000 entries per authority. Nested authorities are skipped. For example, authority `a` at 0.5 importing `p` at −0.8 yields `a:p` at −0.4. Resolution can rewrap nonempty imported text as facts, losing its original type.
+
+The Python authority writer retains the URL and optional refresh interval. The runtime decryption `<key>` is omitted on serialization. The provider writer also drops nested authority refresh and the provider-specific `<system>` field.
+
+For remote XML use a full `<state>` document. The authority reader delegates to `xml_to_state()`, which returns an empty state for a bare `<truth>` root. The separate **local** server truth corpus reader accepts either a `<truth>` root or a `<state>` document containing `<truth>`. It is separate from the client's complete state file.
 
 ## Runtime Representation
 
@@ -214,6 +220,15 @@ The server truth corpus accepts either a `<truth>` root or a `<state>` document 
 | `load_state_file(path)` | Load XML or a legacy monolithic JSON state |
 | `atomic_write_xml(path, state)` | Write through a temporary file, `fsync`, and atomic rename |
 | `ensure_minimal_state(state)` | Add required defaults and normalize tree/selection fields |
-| `merge_llm_states(base, incoming)` | Merge portable state with deterministic collision-safe IDs |
+| `merge_llm_states(base, incoming)` | Add new conversations and resolve conflicting truth IDs |
 
-The authoritative schema is [`data/state.xsd`](../data/state.xsd). Legacy JSON imports remain supported for migration, but newly persisted state is XML.
+### What happens when IDs match
+
+| Import path | Existing conversation | Existing truth ID |
+|---|---|---|
+| Python CLI or stateful `/merge` | Keeps existing messages. New descendants with distinct IDs can still be added | Identical records coalesce. A different incoming entry gets a hash suffix and, if necessary, a numeric suffix |
+| Stateless browser file merge | Matches at each tree level. Incoming messages replace matching message IDs and new messages are appended | Incoming record replaces the local record |
+
+Python’s merge changes the conflicting entry ID without rewriting incoming `<ref>` targets. If two files use `p` for different premises, inspect any imported logic that still refers to `p`. The [training corpus](Training.md) uses a separate score update rule.
+
+For the distinction between XML `DoT`, response `trust` and training agreement, see [Voting](Voting.md) and [Training](Training.md). The authoritative schema is [`data/state.xsd`](../data/state.xsd). Legacy JSON imports remain supported for migration, but newly persisted state is XML.

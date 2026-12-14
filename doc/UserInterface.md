@@ -1,134 +1,67 @@
 # User Interface
 
+## Rendering and context
 
-## Rendering
+The browser keeps a conversation forest. The virtual root `/` represents the forest and starts a new conversation. Selecting a node displays its messages. The upstream context can include its ancestors.
 
-The display layer covers HTML structure, CSS classes, D3 node shapes, optimistic UI, and state persistence.
+| Node | Messages | Context before provider limits |
+|---|---|---|
+| Root conversation | m1–m3 | m1–m3 |
+| Child | m4–m5 | m1–m5 |
+| Active grandchild | m6–m7 | m1–m7 |
 
-### Context for the upstream LLM
-
-When a message is sent, the server needs to provide conversational context to the upstream model. The function `get_context_messages(conversations, conv_id)` walks the **ancestor chain** from the active conversation up to the root, collecting all messages in chronological order.
-
-```
-Root conversation      ->  messages: [m1, m2, m3]
-  |- Child conv        ->  messages: [m4, m5]
-     `- Grandchild     ->  messages: [m6, m7]  <- active
-
-Context sent to LLM: [m1, m2, m3, m4, m5, m6, m7]
-```
-
-This gives the LLM the full path of dialogue that led to the current point, without noise from sibling branches.
-
-### Tree visualisation (D3)
-
-`tree.js` renders the conversation tree as a top-down hierarchy using `d3.tree()`:
-
-```
-conversationsToHierarchy(state.conversations, selectedId)
-    ↓
-D3 hierarchy data  { id, title, messageCount, questionCount, selected, children }
-    ↓
-renderTree(hierarchyData, callbacks)
-    ↓
-SVG with nodes (rects/pills/circles) + curved links
-```
-
-The root node is a circle labelled `/`. Selected conversations render as larger labelled rectangles; others as compact pills. The selected node is highlighted with the accent colour.
-
-### Chat view
-
-`wikioracle.js → renderMessages()` displays the messages of the currently selected conversation:
-
-1. Look up `selectedConvId` in the tree via `findConversation()`
-2. Iterate `conv.messages`, rendering each as a `.message` div with role-based styling
-3. Attach drag-to-reorder (HTML5 drag/drop) and right-click context menus to each message
-4. Re-render the D3 tree in sync
-
-When no conversation is selected (root view), a placeholder prompts the user to type.
-
-### Rendering pipeline (end to end)
-
-```
-state.xml on disk
-    ↓  [xml_to_state]
-In-memory state with nested conversation tree
-    ↓  [GET /state]
-Client receives state payload
-    ↓  [renderMessages]
-Chat panel shows selected conversation's messages
-    ↓  [conversationsToHierarchy]
-D3 hierarchy data
-    ↓  [renderTree]
-SVG tree visualisation
-```
+This example follows a single path. Siblings are excluded. `client/tree.js` builds a D3 hierarchy and draws a repeated conversation ID once, adding links for its other parents.
 
 ## Interactions
 
-### Tree panel
+| Gesture | Result |
+|---|---|
+| Select a tree node | Navigate to the conversation |
+| Right-click or double-click a conversation | Open the conversation menu. Branch creates and selects an empty child |
+| Cut a conversation and paste under another node | Move its subtree. Pasting at the root makes it a top-level conversation |
+| Right-click a message | Cut, copy, paste when available, delete or split |
+| Split after a message | Move later messages and existing children into a new child. Requires a later message |
+| Delete or Backspace with a multiple selection | Delete selected messages or conversations |
+| Send empty input at the root, a leaf or a pending branch | Request continuation without adding a user message |
 
-| Gesture                  | Action                                                      |
-| ------------------------ | ----------------------------------------------------------- |
-| Click                    | Navigate -- select that conversation, show its messages      |
-| Double-click             | Open context menu (Branch, Delete)                          |
-| Right-click              | Open context menu (same)                                    |
-| Drag node → drop on node | Merge -- append source's messages into target, remove source |
-
-A 200ms timer disambiguates click from double-click. Context menus are appended to `document.body` with fixed positioning to avoid clipping by the tree container's `overflow: hidden`.
+File merge combines imported state locally in stateless mode or through `/merge` in stateful mode. Local browser XML and server XML have [different layouts](State.md). File merge differs from moving a subtree and from a shared [voting](Voting.md) synthesis.
 
 ### Keyboard navigation
 
-| Key         | Action                               |
-| ----------- | ------------------------------------ |
-| Arrow Up    | Navigate to parent conversation      |
-| Arrow Down  | Navigate to first child conversation |
-| Arrow Right | Next node in inorder traversal       |
-| Arrow Left  | Previous node in inorder traversal   |
+Arrow navigation pauses while an input, textarea or select has focus or the context overlay is active.
 
-Keyboard events are ignored when a text input, textarea, or select
-element has focus, or when the context overlay is active.
+| Key | Destination |
+|---|---|
+| Up | Parent along the active path |
+| Down | First child |
+| Right | Next path in preorder |
+| Left | Previous path in preorder |
 
-#### Diamond traversal
+### Diamond traversal
 
-A diamond (DAG merge) occurs when a conversation has multiple parents
-(e.g. the final synthesis in an HME vote that merges two beta
-branches):
-
-```
-        root
-       /    \
-     beta1  beta2
-       \    /
-        final      ← parentId: [beta1, beta2]
+```text
+          query
+         /     \
+      beta1   beta2
+         \     /
+          final
 ```
 
-Arrow Right / Arrow Left perform standard tree preorder traversal.
-In a DAG the same node appears under multiple parents; it is visited
-**once per parent** so that each parent's subtree is a complete
-reading path:
+When both branches contain the shared child, Right visits `query → beta1 → final → beta2 → final`. Up from the second visit returns to beta2. The drawing shares the node, while keyboard navigation tracks a path.
 
-```
-→ root → beta1 → final
-→ beta2 → final → END
-```
+### Request and response
 
-### Chat panel
+The browser displays nonempty input immediately. It submits client metadata, truth and a subtree marked `_path_only`. The browser keeps the first matching ancestor path **and all descendants of the target**. The server can therefore receive more messages than the provider history shown above. Stateless requests also include `runtime_config`.
 
-| Gesture             | Action                                    |
-| ------------------- | ----------------------------------------- |
-| Right-click message | Context menu (Move up, Move down, Delete) |
-| Drag message        | Reorder within the conversation           |
+| Step | Stateless | Stateful |
+|---|---|---|
+| Flask response | Updated submitted state | Selected conversation delta |
+| Browser merge | Updates or inserts the selected conversation | Same selected-conversation logic |
+| Browser persistence | Saves the local forest to browser storage | Posts the browser’s whole state to `/state` |
 
-### Merge semantics
+**A fresh vote can appear as a single answer.** In `client/query.js`, `_mergeResponseConversation()` looks for the final node’s parents in the local forest. If no beta parent exists locally, it inserts the final node at the top level. It does not import the missing query or beta ancestors, even when the response includes them. The traversal example above assumes those branches are already present.
 
-Dragging conversation A onto B:
-
-1. Appends A's messages after B's existing messages (preserving order)
-2. Re-parents A's children under B
-3. Removes A from the tree
-
-### Branching
-
-Double-click or right-click a tree node → "Branch" creates a new empty child conversation. The next message typed seeds it. The LLM receives the full ancestor context.
+Ordinary chat merging also leaves the browser’s truth list untouched. The subsequent stateful `POST /state` can overwrite branches and alpha truth entries that Flask just saved. Debug server entries follow a separate path below. See [Voting](Voting.md) and [Implementation](Implementation.md).
 
 ## Settings Dialog
 
@@ -136,7 +69,7 @@ The Settings panel (gear icon in the sidebar) configures client identity,
 provider/model selection, provider trust, layout, theme, and evaluation
 preferences. The normalized config is persisted under the
 `wikioracle_config` key in both `sessionStorage` and `localStorage`.
-Conversation state uses the separate `wikioracle_state` key.
+Stateless conversation storage uses the separate `wikioracle_state` key.
 
 ### Settings Controls
 
@@ -145,9 +78,9 @@ Conversation state uses the separate `wikioracle_state` key.
 | Username (`setUsername`) | Text; `User` | `state.client_name`; display name attached to user messages |
 | Provider (`setProvider`) | Select; shipped `WikiOracle` | `config.client.providers.default_provider`; active main provider |
 | Model (`setModel`) | Select; selected provider's configured model | `config.client.providers.default_model`; explicit model override |
-| Provider trust (`setProviderTrust`) | Range 0-1; `0` when absent | Browser copy of `config.server.providers.<name>.trust`; runtime trust metadata for provider-produced truth |
+| Provider trust (`setProviderTrust`) | Range 0-1; `0` when absent | Browser copy of `config.server.providers.<name>.trust`; browser metadata. Alpha extraction reads the server registry |
 | Layout (`setLayout`) | Select; `horizontal` | `config.client.ui.layout`; horizontal or vertical panels |
-| Theme (`setTheme`) | Select; `system` UI fallback | `config.client.ui.theme`; system, light, or dark palette |
+| Theme (`setTheme`) | Select; `light` shipped, `system` UI fallback | `config.client.ui.theme`; system, light, or dark palette |
 | Temperature (`setTemp`) | Range 0-2; server evaluation default | `config.client.temperature`; sampling temperature |
 | Allow URL fetching (`setUrlFetch`) | Checkbox; `false` | `config.client.url_fetch`; client evaluation preference |
 | Thought-free mode (`setThoughtFree`) | Checkbox; `false` | `config.client.thought_free`; request non-discursive output and the BasicModel thought-free path |
@@ -158,8 +91,8 @@ Conversation state uses the separate `wikioracle_state` key.
 | Setting family | Stateful mode | Stateless mode |
 |---|---|---|
 | `state.client_name` and conversations/truth | State is updated through `/state` or `/chat`; browser keeps a local copy | Browser state is authoritative and accompanies every `/chat` call |
-| `config.client.*` | Saved locally, then `POST /config` replaces the client section in the writable config override | Saved only in browser storage; `POST /config` is rejected |
-| `config.server.*` | Refreshed from `/config`; client POSTs cannot replace it | Included in the authoritative `runtime_config` returned by bootstrap/local storage |
+| `config.client.*` | Saved locally, then `POST /config` replaces the client section in the resolved config file | Settings save locally. `POST /config` is rejected |
+| `config.server.*` | Refreshed from `/config`; client POSTs cannot replace it | Sent in `runtime_config`. Process policy still governs mode and URL checks |
 | Provider metadata/model lists | Refreshed from `/config` or `/bootstrap` | Stored with the normalized config bundle |
 
 Truth weight, concrete-fact storage, maximum truth entries, and training
@@ -168,26 +101,13 @@ controls in the current Settings panel.
 
 ## Server TruthSet Display
 
-In debug mode, when online training is enabled, the client displays
-server TruthSet entries alongside local truth entries.
-
-| Treatment | Value |
-|---|---|
-| Left border | 3px accent blue |
-| Badge | `SERVER` in small uppercase text |
-| Opacity | 0.65 |
-
-Server truth entries are injected from the `/chat` response's
-`server_truth` field (debug mode only) and deduplicated by `id`
-on each refresh.
+With debug mode and stateful online training enabled, `/chat` can include `server_truth`. The client removes existing entries with matching IDs and appends the incoming records.
 
 ## User Interface Strings
 
-Canonical UI text for the WikiOracle client.
-A consistency test (`test/test_ui_strings.py`) periodically checks that the
-strings hard-coded in `client/util.js` match the tables below.
+### Truth editor
 
-## Truth editor
+The following tables preserve the literal strings checked by `test/test_ui_strings.py` against `client/util.js`. The editor templates are starting fragments. The authority template’s `<key>` is a runtime extension outside the state XSD. Do not put a real decryption password in shared state. Use [State](State.md) for persisted XML. The displayed NON description is stale. The evaluator computes `1 − 2 × abs(a)`, so zero maps to +1. See [Logic](Logic.md).
 
 ### Dropdown labels
 

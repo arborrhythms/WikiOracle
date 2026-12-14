@@ -1,101 +1,60 @@
 # Voting
 
-## Call sequence
+WikiOracle uses a hierarchical mixture of experts (HME). The selected provider (alpha) synthesizes once after consulting dynamic TruthSet providers (betas). There is no preliminary alpha answer or majority tally. With no betas, alpha answers directly.
 
-```
-Q                       user query
-R_beta_1 ... R_beta_n    betas see Q, respond in parallel
-R_alpha                 alpha sees Q + R_beta_* -- final synthesis
-```
+## Call sequence and topology
 
-There is no preliminary alpha response. All betas receive the user query directly and respond in parallel, each contributing their own facts, feelings, and (optionally) a conversational response. The alpha then synthesizes the final response, informed by the full body of beta contributions.
-
-## Topology
-
-The fan-out and fan-in form a diamond:
-
-```
-           Q
-         / | \
-R_beta_1 R_beta_2 ... R_beta_n
-         \ | /
-        R_alpha
+```text
+           Query
+          /     \
+       Beta A   Beta B
+          \     /
+           Alpha
 ```
 
-This is a directed acyclic graph (DAG), not a tree -- the query fans out to all betas, whose contributions merge back into the alpha's synthesis. Because there may be many betas, the structure branches out and branches back in, making it technically a digraph.
+This graph built by `process_chat()` shows two visible betas leading to the same final ID. Alpha also receives the original query directly in its prompt. See [State](State.md) for the two XML layouts.
 
 ## Per-beta conversation control
 
-Each `<provider>` entry supports an optional `conversation` attribute (default `"false"`). This controls whether the beta participates visibly in the conversation tree or contributes only behind the scenes.
+Each beta receives the query, role instructions, direct facts and feelings, and any sources from its own authority. Provider-specific authority entries are weighted by the beta’s signed score and namespaced by its ID. Candidates are ranked by trust, timestamp and ID. Multiple betas run with up to four workers, so completion order can differ. Failed calls can leave gaps.
 
-When `conversation="false"` (the default), the beta contributes only truth -- `<fact>` and `<feeling>` tags. Its response is not displayed in the conversation tree; only its extracted truth entries are incorporated into the alpha's truth surface.
+| Provider child | History | Contribution to alpha when grounding is on | Graph |
+|---|---|---|---|
+| `<conversation>false</conversation>` or omitted | Omitted | Tagged facts and feelings | Hidden |
+| `<conversation>true</conversation>` | Included | Same tags plus escaped answer, limited to 4,000 characters | Visible branch |
 
-When `conversation="true"`, the beta participates as a visible peer. It receives the full conversation history and may return a `<conversation>` tag containing its answer, alongside any `<fact>` and `<feeling>` tags. Its conversational response appears as a branch in the conversation tree, forming the diamond topology.
+In [state XML](State.md), use a child element for the switch. These fragments illustrate two roles. Loopback beta URLs route through the configured NanoChat adapter. Changing a loopback port here does not select BasicModel.
 
 ```xml
-<!-- This beta contributes truth only (invisible in the conversation) -->
-<provider name="beta1" api_url="..." conversation="false"/>
-
-<!-- This beta participates in the conversation (visible branch) -->
-<provider name="beta2" api_url="..." conversation="true"/>
+<provider id="beta1" DoT="0.6">
+  <api_url>http://127.0.0.1:8000/chat/completions</api_url>
+  <conversation>false</conversation>
+</provider>
+<provider id="beta2" DoT="0.8">
+  <api_url>http://127.0.0.1:8000/chat/completions</api_url>
+  <conversation>true</conversation>
+</provider>
 ```
 
-This gives the alpha author fine-grained control over which betas appear as conversational peers and which serve as silent truth consultants.
+With no visible results the turn follows ordinary routing. One visible result creates a chain. Multiple visible results form a diamond under a new query root. The final conversation lists every visible beta parent. The [browser](UserInterface.md) merges only the selected answer and can omit newly created ancestors. “Visible” describes the beta’s role in the server graph.
 
 ## Cycle prevention
 
-An alpha must not participate in any vote that exists as a consequence of a vote it initiated. This is stronger than "don't appear as a beta in your own vote" -- it covers the entire downstream call tree. If A initiates a vote and one of its betas (B) triggers a nested vote, A must not appear as a beta in B's vote either, because B's vote only exists because A's vote caused it.
+The design calls for each nested alpha to add its ID to the ancestry. In A → B → C, C would skip both A and B as candidates. Silence prevents a vote from reinforcing itself.
 
-The contract: when a provider is asked to participate in a vote, it walks the call chain to root. If it finds itself anywhere in that ancestry -- as an alpha at any level -- it keeps quiet (returns no response). Silence is the correct behaviour, not an error; it simply means the provider has nothing to add that isn't already represented by its alpha-role output higher in the chain.
+`evaluate_providers()` skips IDs in the supplied chain. The separate `_fan_out_and_aggregate()` helper adds its primary ID. The normal `process_chat()` path starts with an empty chain. Cross-server propagation and cycle prevention across arbitrary nested calls are design requirements.
 
-```
-A initiates vote
-|- B (beta) -> B initiates nested vote
-|  |- C (beta of B) - ok
-|  |- A (beta of B) - A finds itself in ancestry -> keeps quiet
-|  `- D (beta of B) - ok
-|- C (beta) - ok
-`- E (beta) - ok
-```
+## Response tags
 
-Implementation: each vote carries a **call chain** -- the ordered list of provider IDs that have acted as alpha from the root vote down to the current one. Before a provider responds as a beta, it checks whether its own ID appears anywhere in the call chain. If so, it stays silent. When a beta initiates its own nested vote, it appends its ID to the chain before calling its own betas.
-
-The call chain grows monotonically and is threaded through every invocation, so the check is a simple walk-to-root membership test. This prevents:
-
-* **Direct cycles**: A calls B, B calls A -- A sees itself in the chain
-* **Transitive cycles**: A calls B, B calls C, C calls A -- A sees itself in the chain
-* **Deep nesting**: A calls B, B calls C, C initiates a nested vote -- A and B are both excluded from C's vote
-
-There is no "ultimate alpha" -- any node may take the alpha role in a given vote. The cycle constraint is the only structural restriction.
-
-## All output is truth
-
-Voters are encouraged to express *only* truth statements in their responses. `<feeling>` is a truth type -- it represents a subjective, non-verifiable claim. Prior output that has not been substantiated with evidence is treated as feeling: it carries no evidential weight and is not penalizable, but it is still a legitimate part of the truth surface.
-
-The recognized truth types in a vote response are:
-
-| Tag           | Verifiable? | Penalisable?       | Evidential weight | Notes                                                                                        |
-| ------------- | ----------- | ------------------ | ----------------- | -------------------------------------------------------------------------------------------- |
-| `<fact>`      | yes         | yes (trust drops)  | yes               | Lying (asserting facts that contradict available evidence) reduces the provider's trust score. Repeated dishonesty degrades influence on future votes. |
-| `<feeling>`   | no          | no                 | none              | Subjective, non-verifiable (opinion, intuition, preference). Not falsifiable.                |
-| `<reference>` | yes         | only if fabricated | yes (transitive)  | Citation to an external source; verifiable by the alpha or any downstream consumer.          |
+This is provider output, distinct from persisted XML.
 
 ```xml
-<fact id="vote_01" trust="0.9" title="Socrates was mortal">
-  Socrates was mortal, derived from axiom_01 and axiom_02.
-</fact>
-<feeling id="vote_02" trust="0.5" title="Intuition about relevance">
-  The penguin example feels more pedagogically useful here.
-</feeling>
+<conversation>Use the Socrates example.</conversation>
+<fact trust="0.9">Socrates was mortal.</fact>
+<feeling>The penguin example feels more approachable.</feeling>
 ```
 
-A beta with `conversation="true"` may additionally return a `<conversation>` tag wrapping its main response to the query:
-
-```xml
-<conversation>I believe taxes should be raised modestly to fund infrastructure.</conversation>
-<fact id="beta1_f1" trust="0.7" title="Infrastructure deficit">
-  Current infrastructure spending is 40% below maintenance requirements.
-</fact>
-```
-
-These inline truth statements enrich the trust surface available to the alpha. Unstructured prose in a response -- text outside any truth or conversation tag -- is treated as unsubstantiated feeling by default.
+- The extractor reads the first conversation body and individual facts and feelings. Visible betas fall back to the whole answer when the body is empty.
+- Fact `trust` overrides the provider value and is clamped to [−1, +1]. The extractor carries provider metadata on feelings, which have no XML DoT.
+- Untagged prose and standalone references do not become extracted claims. Beta sources inform the current turn. Alpha facts and feelings are appended to working state.
+- Penalizing false claims or fabricated citations by changing future provider trust is a proposal.

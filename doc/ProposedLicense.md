@@ -1,164 +1,24 @@
 # Proposed License
 
-## WikiOracle Licensing Architecture
+This proposal does not grant rights or change existing licenses. Check the terms and provenance of each artifact before distribution. The [transparent model roadmap](Transparent_AI_Model_Roadmap.md) considers permissive licensing for a separate research release.
 
-This document proposes a licensing structure for the WikiOracle project
-designed to preserve software freedom, maintain an open knowledge
-commons, and enable responsible AI development.
+## Four-layer proposal
 
-### Four-Layer Conceptual Model
+| Layer | Artifact | Candidate | Rationale and constraint |
+|---|---|---|---|
+| 1 | WikiOracle engine | [GPLv3](https://opensource.org/license/gpl-3-0) | Preserve source access when covered software is conveyed. Private modifications do not automatically require public release |
+| 2 | Human explanations and edited drafts | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | Credit contributors and keep shared adaptations available under compatible terms |
+| 3 | Eligible truth graphs, relations and exports | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | Minimize attribution chains by dedicating rights the contributor controls |
+| 3B | Redistributable model weights | [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0) | Encourage reuse and fine-tuning subject to notice requirements and the scope of the patent grant |
 
-WikiOracle separates artifacts into distinct licensing domains.
+The choice for one layer cannot clear third-party rights, privacy restrictions or incompatible upstream terms in another.
 
-| Layer | Artifact type | Recommended license |
+## Proposed provenance records
+
+| Record | Fields to retain | Review question |
 |---|---|---|
-| Layer 1 | Software / engine code | GPL-3.0 |
-| Layer 2 | Human knowledge content | CC BY-SA 4.0 |
-| Layer 3 | Structured data | CC0 |
-| Layer 3B | Model weights | Apache-2.0 |
+| Training input | Dataset name, source URL, license, ingestion date, transformations, contributor where appropriate | Can another reviewer reproduce the input and verify permission? |
+| Raw generated text | Model, timestamp, source terms | Is a CC0 dedication possible for any rights held? |
+| Human revision | Editor, revision history, attribution and upstream terms | Which contributions can be offered under CC BY-SA? |
 
-Conceptual summary:
-
-| Artifact | Encodes |
-|---|---|
-| Code | Algorithms |
-| Data | Facts |
-| Weights | Learned structure |
-| Content | Explanations |
-
-This layered separation mirrors successful open knowledge systems while
-extending them for AI systems.
-
-
-### License Comparison Table
-
-| License      | Domain                     | Key Features                                                        | Typical Use                   |
-| ------------ | -------------------------- | ------------------------------------------------------------------- | ----------------------------- |
-| GPL-3.0      | Software                   | Strong copyleft, patent protection, source distribution requirement | Infrastructure software       |
-| CC BY-SA 4.0 | Creative works             | Attribution required, derivatives must remain under same license    | Wikipedia articles            |
-| Apache-2.0   | Software / model artifacts | Permissive reuse with patent grant                                  | AI models and developer tools |
-
-### GPL-3.0
-
-Properties:
-
-*   strong copyleft protection
-*   requires publication of source code
-*   includes explicit patent protection
-*   prevents proprietary forks of infrastructure
-
-### CC BY-SA 4.0
-
-Properties:
-
-*   allows copying and adaptation
-*   requires attribution
-*   derivatives must remain under the same license
-*   widely used for collaborative knowledge projects
-
-### Apache-2.0
-
-Properties:
-
-*   permissive reuse
-*   explicit patent protection
-*   compatible with commercial ecosystems
-*   widely used for machine learning artifacts
-
-
-## Rationale for Layered Licensing
-
-### Software (GPL-3.0)
-
-The WikiOracle engine should remain permanently open. GPL ensures that
-improvements to the infrastructure remain open-source and cannot be
-captured by proprietary forks.
-
-### Knowledge Content (CC BY-SA)
-
-Human-authored knowledge should remain part of a global commons. CC
-BY-SA ensures attribution and share-alike behavior so improvements
-remain public.
-
-### Structured Data (CC0)
-
-Structured datasets (truth graphs, semantic relations, dataset exports)
-benefit from minimal legal friction. CC0 allows unrestricted reuse and
-avoids attribution chains that complicate machine learning workflows.
-
-### Model Weights (Apache-2.0)
-
-Model weights are derived artifacts produced by training. Apache-2.0
-allows redistribution, fine-tuning, and commercial use while providing
-patent protection.
-
-## Training Data Provenance Policy
-
-AI systems increasingly require transparent documentation of training
-sources.
-
-WikiOracle should maintain a provenance record including:
-
-*   dataset origin
-*   license compatibility
-*   ingestion date
-*   preprocessing steps
-*   contributor identity (if applicable)
-
-This allows:
-
-*   legal defensibility
-*   reproducibility
-*   verification of training inputs
-
-Example provenance record structure:
-
-    dataset_name
-    source_url
-    license
-    date_ingested
-    transformation_pipeline
-
-Provenance tracking supports both transparency and scientific
-reproducibility.
-
-## AI-Generated Content Policy
-
-AI-generated text occupies a hybrid authorship category.
-
-WikiOracle should treat generated content in three stages:
-
-| Stage | License |
-|---|---|
-| Raw AI output | CC0 |
-| AI draft edited by a human | CC BY-SA |
-| Human-authored content | CC BY-SA |
-
-Rationale:
-
-*   raw AI output may lack clear authorship
-*   human editorial involvement establishes attribution
-*   share-alike preserves the knowledge commons
-
-All AI contributions should record metadata:
-
-    generation_model
-    timestamp
-    human_editor
-    revision_history
-
-This ensures transparency regarding machine involvement.
-
-## Summary
-
-WikiOracle licensing stack:
-
-| Layer | Domain | License |
-|---|---|---|
-| 1 | Software | GPL-3.0 |
-| 2 | Knowledge content | CC BY-SA 4.0 |
-| 3 | Structured data | CC0 |
-| 3B | Model weights | Apache-2.0 |
-
-The architecture protects the software commons, maintains a global
-knowledge commons, and supports open AI development.
+Keep provenance separate from public exports when it could identify a contributor or reveal private training material.

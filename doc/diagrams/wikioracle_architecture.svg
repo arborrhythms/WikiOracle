@@ -40,13 +40,13 @@
   <rect x="445" y="125" width="310" height="15" fill="#7d3c98"/>
   <text x="600" y="122" text-anchor="middle" class="head">Flask orchestration</text>
   <text x="470" y="174" class="sub" fill="#7d3c98">Request pipeline</text>
-  <text x="470" y="202" class="body">Validate input, state, and config</text>
-  <text x="470" y="226" class="body">Derive truth and resolve authorities</text>
+  <text x="470" y="202" class="body">Check input and resolve settings</text>
+  <text x="470" y="226" class="body">Derive truth and consult authorities</text>
   <text x="470" y="250" class="body">Fan out provider votes</text>
-  <text x="470" y="274" class="body">Synthesize, persist, optionally train</text>
+  <text x="470" y="274" class="body">Update graph and return result</text>
 
   <text x="470" y="316" class="sub" fill="#7d3c98">Endpoint groups</text>
-  <text x="470" y="344" class="mono">health / status / info</text>
+  <text x="470" y="344" class="mono">health / server_info / info</text>
   <text x="470" y="368" class="mono">state / new / chat / merge</text>
   <text x="470" y="392" class="mono">config / bootstrap</text>
   <text x="470" y="416" class="mono">auth / storage / authority</text>
@@ -65,8 +65,8 @@
   <text x="875" y="200" class="body">WikiOracle / BasicModel</text>
   <text x="875" y="226" class="body">OpenAI, Anthropic, Gemini</text>
   <text x="875" y="252" class="body">Grok and OpenRouter</text>
-  <text x="875" y="294" class="small">UI-selected provider = synthesizer</text>
-  <text x="875" y="318" class="small">Truth providers = weighted experts</text>
+  <text x="875" y="294" class="small">Selected provider = synthesizer</text>
+  <text x="875" y="318" class="small">Beta providers = optional experts</text>
 
   <!-- Learning -->
   <rect class="panel" x="850" y="385" width="310" height="175" rx="12" stroke="#1e8449"/>
@@ -74,14 +74,14 @@
   <rect x="850" y="414" width="310" height="15" fill="#1e8449"/>
   <text x="1005" y="416" text-anchor="middle" class="head">Optional learning</text>
   <text x="875" y="463" class="body">Sensation preprocessing</text>
-  <text x="875" y="489" class="body">DoT-gated online training</text>
-  <text x="875" y="515" class="body">Warmup, clipping, EMA anchoring</text>
-  <text x="875" y="541" class="small">Disabled by default</text>
+  <text x="875" y="489" class="body">NanoChat training request</text>
+  <text x="875" y="515" class="body">Warmup, clipping, anchor pull</text>
+  <text x="875" y="541" class="small">Stateful only, off by default</text>
 
   <!-- Arrows -->
   <path class="arrow" d="M350 250 H435"/>
   <path class="arrow" d="M445 300 H360"/>
-  <text x="398" y="230" text-anchor="middle" class="label">HTTPS + JSON</text>
+  <text x="398" y="230" text-anchor="middle" class="label">JSON</text>
   <path class="arrow" d="M755 215 H840"/>
   <path class="arrow" d="M850 275 H765"/>
   <text x="802" y="194" text-anchor="middle" class="label">provider APIs</text>
@@ -91,7 +91,7 @@
   <rect x="40" y="610" width="350" height="105" rx="10" fill="#e8f8f5" stroke="#148f77" stroke-width="2"/>
   <text x="215" y="641" text-anchor="middle" class="sub" fill="#148f77">state.xml</text>
   <text x="215" y="669" text-anchor="middle" class="body">header + conversations + TruthSet</text>
-  <text x="215" y="694" text-anchor="middle" class="small">portable client/session document</text>
+  <text x="215" y="694" text-anchor="middle" class="small">local writes in stateful mode</text>
 
   <rect x="425" y="610" width="350" height="105" rx="10" fill="#fef9e7" stroke="#b7950b" stroke-width="2"/>
   <text x="600" y="641" text-anchor="middle" class="sub" fill="#9a7d0a">config.xml</text>
@@ -100,10 +100,10 @@
 
   <rect x="810" y="610" width="350" height="105" rx="10" fill="#f4ecf7" stroke="#7d3c98" stroke-width="2"/>
   <text x="985" y="641" text-anchor="middle" class="sub" fill="#7d3c98">Encrypted Dropbox (optional)</text>
-  <text x="985" y="669" text-anchor="middle" class="body">AES ZIP backup for state/config</text>
-  <text x="985" y="694" text-anchor="middle" class="small">state-only sharing via authority QR</text>
+  <text x="985" y="669" text-anchor="middle" class="body">Disk state and full config in ZIPs</text>
+  <text x="985" y="694" text-anchor="middle" class="small">State QR includes the link and password</text>
 
-  <path class="arrow" d="M540 560 V600"/>
-  <path class="arrow" d="M660 560 V600"/>
+  <path class="arrow" d="M490 560 L315 601"/>
+  <path class="arrow" d="M600 560 V600"/>
   <path class="arrow" d="M755 530 C815 560 885 575 940 600"/>
 </svg>

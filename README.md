@@ -70,6 +70,7 @@ The assembled manual is [WikiOracle.pdf](WikiOracle.pdf). Its WikiOracle server 
 | [Constitution.md](doc/Constitution.md) | Non-negotiable invariants for truth and governance |
 | [Installation.md](doc/Installation.md) | Build, deploy, and runtime instructions |
 | [Truth.md](doc/Truth.md) | Plural truth, points of view, empathy, and certainty semantics |
+| [Spirit.md](doc/Spirit.md) | Buddhist two truths, direct perception and a spiritual hypothesis about manifestation |
 | [Ethics.md](doc/Ethics.md) | Truth symmetry, entanglement policy, and ethical reasoning |
 | [PrivacyAndSecurity.md](doc/PrivacyAndSecurity.md) | Data ownership, credentials, transport, storage, and browser security |
 | [Freedom.md](doc/Freedom.md) | Freedom, entanglement policy, and worldline-capture constraints |

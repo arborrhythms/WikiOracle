@@ -9,13 +9,7 @@ WikiOracle configuration is XML loaded by `bin/config.py` and described by `data
 | `<server>` | Operator/server | Runtime mode, truth policy, evaluation/training defaults, URL allowlist, Dropbox app credentials, provider definitions, and shared prompts |
 | `<client>` | Browser/client | UI preferences, per-session evaluation choices, provider/model selection, storage preference, and per-provider API keys |
 
-```xml
-<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xsi:noNamespaceSchemaLocation="config.xsd">
-  <server>...</server>
-  <client>...</client>
-</config>
-```
+See the [baseline](../data/config.xml) for a complete example. The examples below are fragments.
 
 The browser receives a client-safe projection. Server-only Dropbox attributes and any provider key found in `server.providers` are removed; configured provider definitions are augmented with the model choices used by the UI. Values under `client.providers`, including client-owned API keys, remain browser-visible.
 
@@ -27,13 +21,13 @@ The browser receives a client-safe projection. Server-only Dropbox attributes an
 |---|---|---|---|
 | `server_name` | String | `WikiOracle` | Human-readable server label; optional in the XSD |
 | `server_id` | String | `wikioracle` | Persistent server identity; a missing ID is generated in writable mode |
-| `stateless` | Boolean | `true` | Disable state/config writes and require authoritative state/config on `/chat` |
-| `url_prefix` | String | Empty | Prefix applied to every route for reverse-proxy deployments |
+| `stateless` | Boolean | `true` | Disable local HTTP state/config writes. Require state and runtime config on `/chat` |
+| `url_prefix` | String | Empty | Recorded prefix. Set the active route prefix via CLI or environment |
 | `truthset` | Section | See below | Truth admission and grounding policy |
 | `evaluation` | Section | See below | Provider evaluation defaults |
 | `training` | Section | See below | Optional continuous-learning defaults |
-| `allowed_urls` | Section | See below | Outbound provider/authority allowlist |
-| `dropbox` | Element | Empty credentials | Server-only Dropbox OAuth app attributes |
+| `allowed_urls` | Section | See below | Dynamic provider and authority URL prefixes |
+| `dropbox` | Element | Populated in baseline | Server-only Dropbox OAuth app attributes |
 | `providers` | Section | Six definitions | Shared prompt fields and upstream provider definitions |
 
 Runtime precedence for the stateless flag is CLI `--stateless`, then `server.stateless`, then `WIKIORACLE_STATELESS`. The route prefix uses CLI `--url-prefix`, then `WIKIORACLE_URL_PREFIX`.
@@ -42,44 +36,40 @@ Runtime precedence for the stateless flag is CLI `--stateless`, then `server.sta
 
 | Field | Type | Default | Description |
 |---|---|---:|---|
-| `truth_symmetry` | Boolean | `true` | Check value claims for asymmetric harm under identity exchange |
+| `truth_symmetry` | Boolean | `true` | Screen selected claim patterns before server merge |
 | `store_concrete` | Boolean | `false` | Permit spatiotemporally bound facts in the server TruthSet |
-| `truth_weight` | Decimal 0-1 | `0.7` | Controls whether/how strongly TruthSet sources enter the prompt and how strongly DoT gates online learning |
+| `truth_weight` | Decimal 0-1 | `0.7` | Gates the main source list and scales online learning |
 
-| `truth_weight` | RAG behavior | Online-learning behavior |
-|---:|---|---|
-| `0.0` | Truth sources are omitted | DoT does not gate the learning rate; EMA anchor effect is zero |
-| `0.7` | Default weighted grounding | DoT substantially modulates learning and anchoring |
-| `1.0` | Full grounding | Learning is fully DoT-gated and uses the configured anchor strength |
+Any positive weight includes sources in the main query. Zero omits that source list, but beta calls can still receive direct truth and BasicModel can receive separate truth data. During [training](Training.md), weight continuously scales the agreement term and anchor pull.
 
 ### Evaluation Defaults
 
 | Field | Type | Default | Description |
 |---|---|---:|---|
 | `temperature` | Decimal 0-2 | `0.7` | Sampling temperature |
-| `max_tokens` | Positive integer | `128` | Maximum response tokens requested from the main provider |
+| `max_tokens` | Positive integer | `128` | Local adapter response budget. External adapters can use other limits |
 | `timeout` | Positive integer | `120` | Provider request timeout in seconds |
-| `url_fetch` | Boolean | `false` | Allow URL content to be incorporated during evaluation |
-| `thought_free` | Boolean | `false` | Optional server default for non-discursive output; the client has its own preference field |
+| `url_fetch` | Boolean | `false` | URL preference. Chat carries the flag without a general page fetch |
+| `thought_free` | Boolean | `false` | Optional schema field. Chat reads the request flag supplied by the client |
 
-The request can override provider, model, temperature, URL fetching, thought-free mode, and selected truth/training controls. Values are clamped or normalized in `process_chat()`.
+The request can override provider, model, temperature, URL fetching, thought-free mode, and selected truth/training controls. `process_chat()` clamps temperature. Adapter limits differ. NanoChat uses a 10-second connect timeout and at least 600 seconds for streaming reads.
 
 ### Training
 
-Training is disabled by default and is also unavailable in stateless mode.
+The chat training pipeline requires stateful mode and explicit enablement. NanoChat uses parameter group rates instead of the three XML alpha settings.
 
 | Field | Type | Default | Description |
 |---|---|---:|---|
 | `enabled` | Boolean | `false` | Master switch for post-response truth merge and online training |
 | `truth_corpus_path` | String | `data/truth.xml` | Server truth corpus path |
-| `truth_max_entries` | Integer 100-10000 | `1000` | Maximum corpus entries before low-information trimming |
-| `alpha_base` | Decimal | `0.01` | Base learning rate |
-| `alpha_min` | Decimal | `0.001` | Minimum learning-rate floor |
-| `alpha_max` | Decimal | `0.1` | Maximum learning-rate ceiling |
+| `truth_max_entries` | Positive integer | `1000` | Maximum corpus entries before low-information trimming |
+| `alpha_base` | Decimal | `0.01` | Legacy rate setting |
+| `alpha_min` | Decimal | `0.001` | Legacy floor |
+| `alpha_max` | Decimal | `0.1` | Legacy ceiling |
 | `merge_rate` | Decimal | `0.1` | Moving-average rate when client truth updates an existing server entry |
 | `device` | `auto`, `cpu`, `cuda` | `cpu` | Online-training device |
-| `dissonance_enabled` | Boolean | `true` | Enable contradiction/dissonance handling |
-| `operators_dynamic_enabled` | Boolean | `true` | Enable dynamic operator processing |
+| `dissonance_enabled` | Boolean | `true` | Reserved for dissonance handling |
+| `operators_dynamic_enabled` | Boolean | `true` | Reserved flag. Chat computes logic independently |
 | `warmup_steps` | Positive integer | `50` | Midpoint of the sigmoid training warmup |
 | `grad_clip` | Decimal > 0 | `1.0` | Maximum gradient norm |
 | `anchor_decay` | Decimal 0-1 | `0.001` | EMA pull toward checkpoint parameters |
@@ -93,8 +83,8 @@ When `enabled=false`, the post-response DegreeOfTruth, server-truth merge, and o
 | URL class | Rule |
 |---|---|
 | HTTPS | Allowed only when the full URL begins with a configured prefix |
-| Loopback HTTP | Allowed only for `127.0.0.1` or `localhost`, and only when prefix-matched |
-| `file://` | Denied unless an explicit `file://` prefix is allowlisted; API-key file resolution is additionally confined to its data allowlist and rejects symlinks/traversal |
+| Loopback HTTP | Dynamic provider URLs need a matching loopback prefix. The authority reader does not accept HTTP |
+| `file://` | Authority files require an explicit prefix and path containment. Dynamic API-key files use a separate directory check under `~/.wikioracle/keys` |
 | Other schemes | Denied |
 
 ### Dropbox
@@ -105,10 +95,10 @@ When `enabled=false`, the post-response DegreeOfTruth, server-truth merge, and o
 
 | Attribute | Required by XSD | Exposure |
 |---|---:|---|
-| `app_key` | Yes | Server only; removed from `/config` and `/bootstrap` |
-| `app_secret` | Yes | Server only; removed from `/config` and `/bootstrap` |
+| `app_key` | Yes | Omitted from `/config` and `/bootstrap`. Included in encrypted config exports |
+| `app_secret` | Yes | Omitted from `/config` and `/bootstrap`. Included in encrypted config exports |
 
-Dropbox OAuth tokens are stored in the Flask session cookie context; the encryption password supplied for a save/load operation is not stored in configuration or session state.
+See [Privacy and Security](PrivacyAndSecurity.md) for the shipped credentials, archive contents and sharing behavior.
 
 ## Provider Definitions
 
@@ -134,7 +124,7 @@ Provider definitions live under `server.providers`. The element uses an explicit
 | `model` | Yes | Server default model |
 | `timeout` | Yes | Per-provider timeout |
 | `streaming` | Yes | Streaming capability flag |
-| `api_key` | No in schema | Legacy server-side position; canonical client keys belong under `client.providers` and the server parser omits this field from definitions |
+| `api_key` | Optional in XSD | Legacy server-side position; canonical client keys belong under `client.providers` and the server parser omits this field from definitions |
 
 ```xml
 <providers>
@@ -163,7 +153,7 @@ Provider definitions live under `server.providers`. The element uses an explicit
 | Grok | `grok` | `grok-3-mini` | xAI OpenAI-compatible endpoint |
 | OpenRouter | `openrouter` | `google/gemma-3-4b-it:free` | OpenRouter chat completions |
 
-The model selector also receives a code-maintained list of supported choices from `_PROVIDER_MODELS`; the configured `model` remains the fallback for each provider.
+For the WikiOracle adapter, the exact model name `BasicModel` selects the separate local service. Other selections follow the NanoChat path. These names describe shipped settings, with no guarantee of upstream model availability. The model selector also receives choices from `_PROVIDER_MODELS`.
 
 ## Client
 
@@ -171,7 +161,7 @@ The model selector also receives a code-maintained list of supported choices fro
 
 | Field | Type | Default | Description |
 |---|---|---:|---|
-| `storage` | Element | Empty | Optional `state_key` attribute reserved for client storage selection |
+| `storage` | Element | Empty | The loader reads `state_key`. The Python writer emits an empty storage element |
 | `temperature` | Decimal 0-2 | `0.7` | Client evaluation preference |
 | `url_fetch` | Boolean | `false` | Client URL-fetch preference |
 | `thought_free` | Boolean | `false` | Client thought-free preference |
@@ -226,13 +216,13 @@ The model selector also receives a code-maintained list of supported choices fro
 
 | Setting | Resolution order |
 |---|---|
-| Provider | Request `config.provider` -> `client.providers.default_provider` |
-| Model | Request `config.model` -> `client.providers.default_model` -> selected server provider `model` |
-| Main-provider API key | Request/runtime client provider key -> loaded `client.providers.<name>.api_key` |
-| Dynamic truth-provider key | Embedded provider-entry key (literal or allowlisted `file://`) -> matching configured provider key -> selected provider-family environment fallback where implemented |
-| Temperature | Request `config.temp` -> `server.evaluation.temperature`, clamped to 0-2 |
+| Provider | Request `config.provider` → `client.providers.default_provider` |
+| Model | Request `config.model` → `client.providers.default_model` → configured external model or local NanoChat path |
+| Main-provider API key | Request/runtime client provider key → loaded `client.providers.<name>.api_key` |
+| Dynamic truth-provider key | Embedded provider-entry key (literal or allowlisted `file://`) → matching configured provider key → selected provider-family environment fallback where implemented |
+| Temperature | Request `config.temp` → `server.evaluation.temperature`, clamped to 0-2 |
 
-The browser stores the normalized config in both `sessionStorage` and `localStorage` for tab-close durability. In stateful mode, `POST /config` accepts only the incoming `client` section; the server section remains authoritative on disk. Stateless servers reject config writes.
+The browser mirrors normalized config in `sessionStorage` and `localStorage`. Stateful `POST /config` replaces the entire client section, ignores submitted server changes and writes the merged configuration. It selects an existing root `config.xml` first, then `data/config.xml`. With no root override, saving settings can therefore modify the tracked baseline. Stateless servers reject this POST.
 
 ## Runtime Environment Variables
 
@@ -240,7 +230,7 @@ These variables configure the Flask process and its transport. XML still supplie
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `WIKIORACLE_STATE_FILE` | `state.xml` | Canonical state path |
+| `WIKIORACLE_STATE_FILE` | Root `state.xml`, then `data/state.xml` if present | Canonical state path |
 | `WIKIORACLE_BASE_URL` | `http://127.0.0.1:8000` | Local WikiOracle/NanoChat base URL fallback |
 | `WIKIORACLE_API_PATH` | `/chat/completions` | Local upstream path |
 | `WIKIORACLE_BIND_HOST` | `127.0.0.1` | Flask bind interface |
@@ -249,16 +239,16 @@ These variables configure the Flask process and its transport. XML still supplie
 | `WIKIORACLE_SSL_KEY` | Host-derived path under `~/.ssl` | TLS private key |
 | `WIKIORACLE_TIMEOUT_S` | `120` | General provider timeout |
 | `WIKIORACLE_MAX_STATE_BYTES` | `20000000` | Flask request/state size cap |
-| `WIKIORACLE_MAX_CONTEXT_CHARS` | `40000` | Merge-context rewrite cap |
+| `WIKIORACLE_MAX_CONTEXT_CHARS` | `40000` | Legacy context draft limit |
 | `WIKIORACLE_MAX_INPUT_LEN` | `50000` | Chat-message character cap |
 | `WIKIORACLE_REJECT_SYMLINKS` | `true` | Reject symlinked state files |
 | `WIKIORACLE_AUTO_MERGE_ON_START` | `true` | Import adjacent `llm_*.xml/.json` files at startup |
-| `WIKIORACLE_AUTO_CONTEXT_REWRITE` | `false` | Append merge deltas to context |
+| `WIKIORACLE_AUTO_CONTEXT_REWRITE` | `false` | Legacy switch. The current state merge ignores the context rewriter |
 | `WIKIORACLE_MERGED_SUFFIX` | `.merged` | Suffix for imported files |
 | `WIKIORACLE_ALLOWED_ORIGINS` | Local HTTPS origins | CORS allowlist |
 | `WIKIORACLE_API_TOKEN` | Empty | Optional bearer token |
 | `WIKIORACLE_SESSION_SECRET` | Derived from state path | Flask session signing secret |
-| `WIKIORACLE_RATE_LIMIT_CHAT` | `30` | Chat requests per minute per IP; `0` disables the chat-specific limit |
+| `WIKIORACLE_RATE_LIMIT_CHAT` | `30` | Chat requests per minute per IP; `0` falls back to the default limit |
 | `WIKIORACLE_RATE_LIMIT_DEFAULT` | `120` | Default requests per minute per IP |
 | `WIKIORACLE_STATELESS` | `false` fallback | Stateless fallback when CLI/XML do not decide |
 | `WIKIORACLE_URL_PREFIX` | Empty | Route-prefix fallback |
@@ -278,6 +268,16 @@ The `openclaw` submodule includes `extensions/wikioracle`, which invokes `bin/wo
 | `stateFile` | `state.xml` | Local file used for stateless state or stateful logging |
 | `token` | None | Optional bearer token |
 
+The extension defaults to stateful operation while the shipped server defaults to stateless. For that server, a plugin configuration fragment can supply a separate file per client.
+
+```json
+{
+  "stateful": false,
+  "stateFile": "research-session.xml",
+  "serverUrl": "https://127.0.0.1:8888"
+}
+```
+
 ## CLI Flags
 
 ```text
@@ -288,9 +288,9 @@ python bin/wikioracle.py [--config PATH] [--debug] [--stateless]
 
 | Flag/command | Purpose |
 |---|---|
-| `--config PATH` | Load a specified configuration file |
+| `--config PATH` | Load the specified XML at startup. Later routes that call `_load_config()` reread the default paths |
 | `--debug` | Enable verbose diagnostic output |
-| `--stateless` | Disable writes and require client-owned request state/config |
+| `--stateless` | Use client-owned chat state/config. CLI merge still writes |
 | `--no-ssl` | Serve plain HTTP instead of local TLS |
 | `--url-prefix PREFIX` | Prefix all application routes |
 | `serve` | Start the Flask shim (default) |

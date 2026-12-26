@@ -124,7 +124,7 @@ Two experiments follow, both specified in
 as proposals at the time of writing.
 
 - **What a mind does with what it cannot hold.** The four personalities
-  (Basic, Animus, Erasmus, Basho) are taught the same graded mathematics
+  (Basis, Animus, Erasmus, Basho) are taught the same graded mathematics
   and asked questions that need no denial and questions that do (zero, a
   number below nothing, "is not equal to"). The prediction is that a mind
   without negation meets the second kind with neither, not with a wrong

@@ -23,7 +23,7 @@ Imagine the child asks, “Does this mean I’m unwanted?” The [BasicModel per
 | **Erasmus**, the mind without negation inspired by Augustine’s account of privation | “You missed singing with them. You care about your place in the choir.” It can recognize a hurt without making an absence of welcome into a defect in the child. | It may struggle to contradict a cruel accusation plainly. |
 | **Basho**, concrete in speech | “What did the conductor say when you came back?” A particular encounter gives the child something they can check. | One incident may conceal a pattern of exclusion. |
 | **Cloud**, able to hold a heterogeneous scene | “You can be glad someone covered your part and hurt that nobody asked you.” Both experiences can belong to one child. | Offering more stories can make a clear injury harder to name. |
-| **Basic**, capable of confusion | “I thought you wanted to leave. Did I get that wrong?” A visible mistake gives the child a chance to correct an authority. | Confusion expressed with confidence can become the child’s conviction. |
+| **Basis**, capable of confusion | “I thought you wanted to leave. Did I get that wrong?” A visible mistake gives the child a chance to correct an authority. | Confusion expressed with confidence can become the child’s conviction. |
 | **Animus**, limited to immediate associations and lacking higher-order insight | It notices the child grow quiet when the singing starts and waits. The child can decide what the silence means. | It may miss why the child has grown quiet or when help is needed. |
 
 ### When is it more loving to remain without words?
@@ -36,7 +36,7 @@ But a wordless mind can still be full of bias. [System 1](../basicmodel/doc/Arch
 
 This recalls a Buddhist teaching story as Alec remembers it. A student without emotions proves difficult to teach. Anger, embarrassment or delight can show a teacher where a lesson has touched the student. Without any response to work with, how would the teacher know what to try next? A wordless mind can still learn through experience. What it lacks is one way to bring a particular misunderstanding into the open.
 
-We can explore that tradeoff by giving Animus, Basic and Cloud the same encounters. After the child asks for a solo, does each mind offer another chance the next time the child falls quiet? Compare the invitations each extends, the assumptions a child can challenge and what changes after correction. A model can learn to say “I understand” and still pass the child over.
+We can explore that tradeoff by giving Animus, Basis and Cloud the same encounters. After the child asks for a solo, does each mind offer another chance the next time the child falls quiet? Compare the invitations each extends, the assumptions a child can challenge and what changes after correction. A model can learn to say “I understand” and still pass the child over.
 
 ### What religious traditions ask of a listener
 
